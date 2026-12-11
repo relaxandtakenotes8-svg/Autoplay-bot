@@ -1,0 +1,10 @@
+{
+  "geode": "6.1.0",
+  "gd": { "android": "2.2091" },
+  "version": "v1.0.0",
+  "id": "usuario.autoplay-bot",
+  "name": "Autoplay Bot",
+  "developer": "usuario",
+  "description": "Bot que simula salta/no salta y toca para no morir en todos los vehiculos. UI desplegable.",
+  "tags": ["gameplay", "utility"]
+}
