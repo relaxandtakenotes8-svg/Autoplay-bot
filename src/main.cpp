@@ -13,6 +13,7 @@ struct Settings {
     bool lines   = true;
     bool orbs    = true;
     int  look    = 60; // frames simulados (a 60 Hz)
+    int  early   = 3;  // anticipacion: frames de margen para saltar antes
 } S;
 
 enum Mode { Cube, Ship, Ball, Ufo, Wave, Robot, Spider, Swing };
@@ -188,8 +189,10 @@ static bool step(St& st, bool in) {
 
 // patron: las primeras k pulsaciones valen s0, despues !s0
 static int evaluate(St st, bool s0, int k, int horizon, std::vector<CCPoint>* path) {
+    bool held0 = st.prev;
     for (int t = 0; t < horizon; t++) {
-        bool in = t < k ? s0 : !s0;
+        int u = t - S.early; // la accion se supone con retraso: asi el bot actua antes
+        bool in = u < 0 ? held0 : (u < k ? s0 : !s0);
         if (!step(st, in)) { if (path) path->push_back({st.x, st.y}); return t; }
         if (path && t % 2 == 0) path->push_back({st.x, st.y});
     }
@@ -204,6 +207,7 @@ public:
     CCNode*  m_body = nullptr;
     CCMenu*  m_bodyMenu = nullptr;
     CCLabelBMFont* m_lookLabel = nullptr;
+    CCLabelBMFont* m_earlyLabel = nullptr;
     bool m_open = false;
 
     static APPanel* create() {
@@ -241,33 +245,40 @@ public:
         m_menu->addChild(btn);
 
         m_body = CCNode::create();
-        m_body->setPosition({0, -150.f});
+        m_body->setPosition({0, -180.f});
         this->addChild(m_body);
         auto bg = CCScale9Sprite::create("GJ_square01.png");
-        bg->setContentSize({190.f, 140.f});
+        bg->setContentSize({190.f, 170.f});
         bg->setAnchorPoint({0.f, 0.f});
         m_body->addChild(bg, -1);
         m_bodyMenu = CCMenu::create();
         m_bodyMenu->setPosition({0, 0});
         m_body->addChild(m_bodyMenu);
 
-        addRow("Bot ON",             ap::S.enabled, menu_selector(APPanel::onEnabled), 118.f);
-        addRow("Lineas simulacion",  ap::S.lines,   menu_selector(APPanel::onLines),   88.f);
-        addRow("Clic en orbes",      ap::S.orbs,    menu_selector(APPanel::onOrbs),    58.f);
+        addRow("Bot ON",             ap::S.enabled, menu_selector(APPanel::onEnabled), 148.f);
+        addRow("Lineas simulacion",  ap::S.lines,   menu_selector(APPanel::onLines),   118.f);
+        addRow("Clic en orbes",      ap::S.orbs,    menu_selector(APPanel::onOrbs),    88.f);
 
         m_lookLabel = CCLabelBMFont::create("", "bigFont.fnt");
         m_lookLabel->setScale(0.4f);
         m_lookLabel->setAnchorPoint({0.f, 0.5f});
-        m_lookLabel->setPosition({16.f, 26.f});
+        m_lookLabel->setPosition({16.f, 56.f});
         m_body->addChild(m_lookLabel);
-        auto mk = [&](char const* t, SEL_MenuHandler cb, float x) {
+        m_earlyLabel = CCLabelBMFont::create("", "bigFont.fnt");
+        m_earlyLabel->setScale(0.4f);
+        m_earlyLabel->setAnchorPoint({0.f, 0.5f});
+        m_earlyLabel->setPosition({16.f, 26.f});
+        m_body->addChild(m_earlyLabel);
+        auto mk = [&](char const* t, SEL_MenuHandler cb, float x, float y) {
             auto b = CCMenuItemSpriteExtra::create(
                 ButtonSprite::create(t, 20, true, "bigFont.fnt", "GJ_button_04.png", 20.f, 0.5f), this, cb);
-            b->setPosition({x, 26.f});
+            b->setPosition({x, y});
             m_bodyMenu->addChild(b);
         };
-        mk("-", menu_selector(APPanel::onLookDown), 130.f);
-        mk("+", menu_selector(APPanel::onLookUp),   165.f);
+        mk("-", menu_selector(APPanel::onLookDown),  130.f, 56.f);
+        mk("+", menu_selector(APPanel::onLookUp),    165.f, 56.f);
+        mk("-", menu_selector(APPanel::onEarlyDown), 130.f, 26.f);
+        mk("+", menu_selector(APPanel::onEarlyUp),   165.f, 26.f);
         refreshLook();
 
         m_body->setVisible(false);
@@ -277,6 +288,7 @@ public:
 
     void refreshLook() {
         m_lookLabel->setString(fmt::format("Lookahead: {}", ap::S.look).c_str());
+        m_earlyLabel->setString(fmt::format("Anticipacion: {}", ap::S.early).c_str());
     }
     void onOpen(CCObject*) {
         m_open = !m_open;
@@ -288,6 +300,8 @@ public:
     void onOrbs(CCObject* o)    { ap::S.orbs    = !static_cast<CCMenuItemToggler*>(o)->isToggled(); }
     void onLookDown(CCObject*)  { ap::S.look = std::max(20, ap::S.look - 10); refreshLook(); }
     void onLookUp(CCObject*)    { ap::S.look = std::min(150, ap::S.look + 10); refreshLook(); }
+    void onEarlyDown(CCObject*) { ap::S.early = std::max(0, ap::S.early - 1); refreshLook(); }
+    void onEarlyUp(CCObject*)   { ap::S.early = std::min(12, ap::S.early + 1); refreshLook(); }
 };
 
 #include <Geode/modify/PlayLayer.hpp>
